@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Library Management System</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 10px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+        .section {
+            margin-bottom: 30px;
+        }
+        h2 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        .form-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+        .form-group.full {
+            grid-template-columns: 1fr;
+        }
+        input, select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 1em;
+        }
+        input:focus, select:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 5px rgba(102, 126, 234, 0.3);
+        }
+        button {
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 1em;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #764ba2;
+        }
+        button.secondary {
+            background: #27ae60;
+            margin-left: 10px;
+        }
+        button.secondary:hover {
+            background: #229954;
+        }
+        button.danger {
+            background: #e74c3c;
+        }
+        button.danger:hover {
+            background: #c0392b;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            padding: 12px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #667eea;
+            color: white;
+        }
+        tr:hover {
+            background: #f5f5f5;
+        }
+        .no-records {
+            text-align: center;
+            color: #999;
+            padding: 20px;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📚 Library Management System</h1>
+        
+        <div class="success" id="successMsg"></div>
+
+        <!-- Add Book Section -->
+        <div class="section">
+            <h2>Add New Book</h2>
+            <div class="form-group">
+                <input type="text" id="bookTitle" placeholder="Book Title">
+                <input type="text" id="bookAuthor" placeholder="Author">
+            </div>
+            <div class="form-group full">
+                <input type="text" id="bookISBN" placeholder="ISBN">
+            </div>
+            <button onclick="addBook()">Add Book</button>
+        </div>
+
+        <!-- Borrow Book Section -->
+        <div class="section">
+            <h2>Borrow Book</h2>
+            <div class="form-group">
+                <select id="bookSelect" onchange="updateBookDetails()">
+                    <option value="">Select a Book</option>
+                </select>
+                <input type="text" id="studentName" placeholder="Student Name">
+            </div>
+            <div class="form-group full">
+                <input type="date" id="borrowDate">
+            </div>
+            <button onclick="borrowBook()">Borrow Book</button>
+            <button class="secondary" onclick="downloadRecords()">Download Records</button>
+        </div>
+
+        <!-- Book Inventory -->
+        <div class="section">
+            <h2>Available Books</h2>
+            <table id="booksTable">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Author</th>
+                        <th>ISBN</th>
+                        <th>Status</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="booksBody">
+                    <tr><td colspan="5" class="no-records">No books available</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Borrowed Books Section -->
+        <div class="section">
+            <h2>Borrowed Books</h2>
+            <table id="borrowedTable">
+                <thead>
+                    <tr>
+                        <th>Student Name</th>
+                        <th>Book Title</th>
+                        <th>Borrow Date</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
+                <tbody id="borrowedBody">
+                    <tr><td colspan="4" class="no-records">No borrowed books</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        // Initialize localStorage
+        let books = JSON.parse(localStorage.getItem('books')) || [];
+        let borrowedBooks = JSON.parse(localStorage.getItem('borrowedBooks')) || [];
+
+        // Set today's date
+        document.getElementById('borrowDate').valueAsDate = new Date();
+
+        function addBook() {
+            const title = document.getElementById('bookTitle').value.trim();
+            const author = document.getElementById('bookAuthor').value.trim();
+            const isbn = document.getElementById('bookISBN').value.trim();
+
+            if (!title || !author || !isbn) {
+                alert('Please fill all fields');
+                return;
+            }
+
+            const book = {
+                id: Date.now(),
+                title,
+                author,
+                isbn,
+                status: 'Available'
+            };
+
+            books.push(book);
+            localStorage.setItem('books', JSON.stringify(books));
+            showSuccess('Book added successfully!');
+            clearBookForm();
+            renderBooks();
+        }
+
+        function borrowBook() {
+            const bookSelect = document.getElementById('bookSelect');
+            const studentName = document.getElementById('studentName').value.trim();
+            const borrowDate = document.getElementById('borrowDate').value;
+
+            if (!bookSelect.value || !studentName || !borrowDate) {
+                alert('Please fill all fields');
+                return;
+            }
+
+            const bookId = parseInt(bookSelect.value);
+            const book = books.find(b => b.id === bookId);
+
+            if (!book) {
+                alert('Book not found');
+                return;
+            }
+
+            if (book.status !== 'Available') {
+                alert('Book is not available');
+                return;
+            }
+
+            const borrowRecord = {
+                id: Date.now(),
+                bookId,
+                bookTitle: book.title,
+                studentName,
+                borrowDate
+            };
+
+            borrowedBooks.push(borrowRecord);
+            book.status = 'Borrowed';
+            
+            localStorage.setItem('books', JSON.stringify(books));
+            localStorage.setItem('borrowedBooks', JSON.stringify(borrowedBooks));
+            
+            showSuccess('Book borrowed successfully!');
+            clearBorrowForm();
+            renderBooks();
+            renderBorrowedBooks();
+        }
+
+        function returnBook(recordId) {
+            const record = borrowedBooks.find(r => r.id === recordId);
+            if (!record) return;
+
+            const book = books.find(b => b.id === record.bookId);
+            if (book) {
+                book.status = 'Available';
+            }
+
+            borrowedBooks = borrowedBooks.filter(r => r.id !== recordId);
+            
+            localStorage.setItem('books', JSON.stringify(books));
+            localStorage.setItem('borrowedBooks', JSON.stringify(borrowedBooks));
+            
+            showSuccess('Book returned successfully! Student record removed.');
+            renderBooks();
+            renderBorrowedBooks();
+        }
+
+        function renderBooks() {
+            const tbody = document.getElementById('booksBody');
+            
+            if (books.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="no-records">No books available</td></tr>';
+                updateBookSelect();
+                return;
+            }
+
+            tbody.innerHTML = books.map(book => `
+                <tr>
+                    <td>${book.title}</td>
+                    <td>${book.author}</td>
+                    <td>${book.isbn}</td>
+                    <td><strong>${book.status}</strong></td>
+                    <td><button class="danger" onclick="deleteBook(${book.id})">Delete</button></td>
+                </tr>
+            `).join('');
+
+            updateBookSelect();
+        }
+
+        function renderBorrowedBooks() {
+            const tbody = document.getElementById('borrowedBody');
+            
+            if (borrowedBooks.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" class="no-records">No borrowed books</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = borrowedBooks.map(record => `
+                <tr>
+                    <td>${record.studentName}</td>
+                    <td>${record.bookTitle}</td>
+                    <td>${record.borrowDate}</td>
+                    <td><button class="secondary" onclick="returnBook(${record.id})">Return</button></td>
+                </tr>
+            `).join('');
+        }
+
+        function updateBookSelect() {
+            const select = document.getElementById('bookSelect');
+            const availableBooks = books.filter(b => b.status === 'Available');
+            
+            select.innerHTML = '<option value="">Select a Book</option>' + 
+                availableBooks.map(book => 
+                    `<option value="${book.id}">${book.title} - ${book.author}</option>`
+                ).join('');
+        }
+
+        function deleteBook(bookId) {
+            if (!confirm('Are you sure you want to delete this book?')) return;
+            books = books.filter(b => b.id !== bookId);
+            localStorage.setItem('books', JSON.stringify(books));
+            showSuccess('Book deleted successfully!');
+            renderBooks();
+        }
+
+        function downloadRecords() {
+            let csvContent = 'BORROWED BOOKS RECORDS\n\n';
+            csvContent += 'Student Name,Book Title,Borrow Date\n';
+            
+            borrowedBooks.forEach(record => {
+                csvContent += `"${record.studentName}","${record.bookTitle}","${record.borrowDate}"\n`;
+            });
+
+            const element = document.createElement('a');
+            element.setAttribute('href', 'data:text/csv;charset=utf-8,' + encodeURIComponent(csvContent));
+            element.setAttribute('download', 'library_records.csv');
+            element.style.display = 'none';
+            document.body.appendChild(element);
+            element.click();
+            document.body.removeChild(element);
+            
+            showSuccess('Records downloaded successfully!');
+        }
+
+        function clearBookForm() {
+            document.getElementById('bookTitle').value = '';
+            document.getElementById('bookAuthor').value = '';
+            document.getElementById('bookISBN').value = '';
+        }
+
+        function clearBorrowForm() {
+            document.getElementById('bookSelect').value = '';
+            document.getElementById('studentName').value = '';
+            document.getElementById('borrowDate').valueAsDate = new Date();
+        }
+
+        function showSuccess(msg) {
+            const successDiv = document.getElementById('successMsg');
+            successDiv.textContent = msg;
+            successDiv.style.display = 'block';
+            setTimeout(() => {
+                successDiv.style.display = 'none';
+            }, 3000);
+        }
+
+        // Initial render
+        renderBooks();
+        renderBorrowedBooks();
+    </script>
+</body>
+</html>
